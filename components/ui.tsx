@@ -141,6 +141,22 @@ export function Field({
     </>
   );
 }
+
+export function Buttons({ ok, cls = '', onClose }: { ok: string; cls?: string; onClose: () => void }) {
+  return (
+    <div className="row" style={{ marginTop: 12 }}>
+      <button className={cls}>{ok}</button>
+      <button type="button" className="l" onClick={onClose}>
+        إغلاق
+      </button>
+    </div>
+  );
+}
+
+export function Tag({ cls = '', children }: { cls?: string; children: ReactNode }) {
+  return <i className={'t ' + cls}>{children}</i>;
+}
+
 /* ----------------------- تصغير الصور قبل الرفع ----------------------- */
 async function resizeImage(file: File, max: number, quality: number): Promise<File> {
   try {
