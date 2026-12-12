@@ -120,41 +120,27 @@ export function Field({
   name,
   type = 'text',
   value,
+  rows,
   ...rest
 }: {
   label: string;
   name: string;
   type?: string;
   value?: string | number | null;
+  rows?: number;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'name' | 'type' | 'value'>) {
   const dv = value ?? '';
   return (
     <>
       <label htmlFor={'f-' + name}>{label}</label>
       {type === 'textarea' ? (
-        <textarea id={'f-' + name} name={name} defaultValue={String(dv)} {...(rest as any)} />
+        <textarea id={'f-' + name} name={name} defaultValue={String(dv)} rows={rows} {...(rest as any)} />
       ) : (
         <input id={'f-' + name} name={name} type={type} defaultValue={String(dv)} {...rest} />
       )}
     </>
   );
 }
-
-export function Buttons({ ok, cls = '', onClose }: { ok: string; cls?: string; onClose: () => void }) {
-  return (
-    <div className="row" style={{ marginTop: 12 }}>
-      <button className={cls}>{ok}</button>
-      <button type="button" className="l" onClick={onClose}>
-        إغلاق
-      </button>
-    </div>
-  );
-}
-
-export function Tag({ cls = '', children }: { cls?: string; children: ReactNode }) {
-  return <i className={'t ' + cls}>{children}</i>;
-}
-
 /* ----------------------- تصغير الصور قبل الرفع ----------------------- */
 async function resizeImage(file: File, max: number, quality: number): Promise<File> {
   try {
