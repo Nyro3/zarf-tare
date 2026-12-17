@@ -10,6 +10,7 @@ import { changePassword } from '@/lib/actions/auth';
 import { deviceImg, money, waLink } from '@/lib/utils';
 import type { Availability, Category } from '@/lib/types';
 import type { LoanState } from '@/lib/renewals';
+import { requestRenewal } from '@/lib/actions/borrower';
 
 /* ---------------- شروط الاستعارة (بطاقة + نافذة) ---------------- */
 export function TermsBox({ loanDays, renewDays, terms }: { loanDays: number; renewDays: number; terms: string[] }) {
@@ -49,6 +50,7 @@ export function TermsButton({ loanDays, renewDays, terms }: { loanDays: number; 
 /* ---------------- تنبيهات تسليم الأجهزة ---------------- */
 export type DeliverAlertItem = {
   key: string;
+  loanId: string;
   device: string;
   kind: 'rejected' | 'overdue' | 'soon';
   due: string;
@@ -56,19 +58,21 @@ export type DeliverAlertItem = {
 
 export function DeliverAlert({ items, whatsapp }: { items: DeliverAlertItem[]; whatsapp: string }) {
   const [hidden, setHidden] = useState<string[]>([]);
+  const { run, pending } = useRun();
   const list = items.filter((i) => !hidden.includes(i.key));
   const [first] = list;
   if (!first) return null;
+  const hide = () => setHidden((h) => [...h, first.key]);
 
   const title =
     first.kind === 'rejected'
-      ? 'تم رفض طلب التجديد — برجاء تسليم الجهاز'
+      ? 'تم رفض طلب التجديد — يجب تسليم الجهاز'
       : first.kind === 'overdue'
-        ? 'انتهت مدة الاستعارة — برجاء تسليم الجهاز'
-        : 'اقترب موعد تسليم الجهاز';
+        ? 'انتهت مدة الاستعارة — يجب تسليم الجهاز'
+        : 'اقتربت مدة الاستعارة من الانتهاء — سلّم الجهاز أو اطلب تجديدًا';
 
   return (
-    <Modal open onClose={() => setHidden((h) => [...h, first.key])}>
+    <Modal open onClose={hide}>
       <h2>⚠️ {title}</h2>
       <p>
         الجهاز: <b>{first.device}</b>
@@ -76,15 +80,19 @@ export function DeliverAlert({ items, whatsapp }: { items: DeliverAlertItem[]; w
         موعد التسليم: <b dir="ltr">{first.due}</b>
       </p>
       <div className="row" style={{ marginTop: 12 }}>
-        <a
-          className="b w"
-          href={waLink(whatsapp, `بخصوص تسليم الجهاز: ${first.device}`)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          تواصل عبر واتساب
+        {first.kind !== 'rejected' && (
+          <button
+            className="o"
+            disabled={pending}
+            onClick={() => run(() => requestRenewal(first.loanId), hide)}
+          >
+            🔄 طلب تجديد
+          </button>
+        )}
+        <a className="b w" href={waLink(whatsapp, `بخصوص تسليم الجهاز: ${first.device}`)} target="_blank" rel="noopener noreferrer">
+          واتساب
         </a>
-        <button onClick={() => setHidden((h) => [...h, first.key])}>حسنًا</button>
+        <button className="l" onClick={hide}>لاحقًا</button>
       </div>
     </Modal>
   );

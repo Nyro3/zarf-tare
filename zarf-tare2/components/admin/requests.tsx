@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ActionForm, Buttons, Field, Modal, useRun } from '@/components/ui';
-import { deleteRequest, editRequest, replyRequest } from '@/lib/actions/admin';
+import { approveRenewal, deleteRequest, editRequest, rejectRenewal, replyRequest } from '@/lib/actions/admin';;
 import { REQ_LABEL, REQ_TAG, fmtDate, waLink } from '@/lib/utils';
 import type { RenewalRow, RequestRow } from '@/lib/types';
 
@@ -14,7 +14,7 @@ export type RenewalView = RenewalRow & {
 };
 type M = { k: 'reply'; r: ReqView; st: 'accepted' | 'rejected' } | { k: 'edit'; r: ReqView } | null;
 
-export default function RequestsView({ requests }: { requests: ReqView[]; renewals?: RenewalView[]; renewDays?: number }) {
+export default function RequestsView({ requests, renewals = [], renewDays = 7 }: { requests: ReqView[]; renewals?: RenewalView[]; renewDays?: number }) {
   const { run, pending } = useRun();
   const [m, setM] = useState<M>(null);
   const close = () => setM(null);
@@ -22,7 +22,7 @@ export default function RequestsView({ requests }: { requests: ReqView[]; renewa
   const L = requests.filter((r) => !f || r.status === f);
 
   return (
-    <>
+    <> 
       <h2>طلبات الاستعارة ({requests.length})</h2>
       <div className="chips">
         {([['', 'الكل'], ['new', 'جديد'], ['accepted', 'مقبول'], ['rejected', 'مرفوض']] as const).map(([v, label]) => (

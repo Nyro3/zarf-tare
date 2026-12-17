@@ -6,6 +6,8 @@ import { adminCtx, dateOrNull, fail, ok, safe, num, str, uploadImages } from '@/
 import { createAdminClient } from '@/lib/supabase/admin';
 import { addDays, diffDays, phoneKey, today } from '@/lib/utils';
 import type { Res } from '@/lib/types';
+import { requireAdmin } from '../auth';
+import { createClient } from '../supabase/client';
 
 const done = (msg: string, data?: any): Res => {
   revalidatePath('/admin', 'layout');
@@ -584,3 +586,33 @@ export async function deleteRenewal(id: string): Promise<Res> {
     return done('تم حذف الطلب');
   });
 }
+
+function addDaysISO(iso: string, n: number) {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export async function approveRenewal(id: string, fd: FormData): Promise<Res> {
+  await requireAdmin();
+  const sb = await createClient();
+  const days = Number(fd.get('days'));
+  if (!Number.isInteger(days) || days < 1) return { ok: false, msg: 'اكتب عدد أيام صحيح' };
+  const reply = String(fd.get('rp') || '').trim() || null;
+
+  const { data: r } = await sb.from('renewal_requests').select('id,loan_id,status').eq('id', id).maybeSingle();
+  if (!r || r.status !== 'new') return { ok: false, msg: 'الطلب غير متاح' };
+  const { data: loan } = await sb.from('loans').select('id,due_date').eq('id', r.loan_id).maybeSingle();
+  if (!loan) return { ok: false, msg: 'الاستعارة غير موجودة' };
+
+  const today = new Date().toISOString().slice(0, 10);
+  const base = loan.due_date > today ? loan.due_date : today;
+  const { error: e1 } = await sb.from('loans').update({ due_date: addDaysISO(base, days) }).eq('id', loan.id);
+  if (e1) return { ok: false, msg: 'تعذر تحديث موعد التسليم' };
+  const { error: e2 } = await sb.from('renewal_requests').update({ status: 'accepted', days, reply }).eq('id', id);
+  if (e2) return { ok: false, msg: 'تعذر حفظ القرار' };
+
+  revalidatePath('/admin/requests');
+  return { ok: true, msg: 'تمت الموافقة على التجديد' };
+}
+

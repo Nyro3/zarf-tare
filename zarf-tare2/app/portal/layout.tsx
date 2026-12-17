@@ -40,6 +40,7 @@ export default async function PortalLayout({ children }: { children: React.React
       device: x.loan.device_name,
       kind: x.kind as 'rejected' | 'overdue' | 'soon',
       due: x.loan.due_date,
+      loanId: x.loan.id,
     }));
 
   return (

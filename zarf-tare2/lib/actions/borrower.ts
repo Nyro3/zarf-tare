@@ -5,6 +5,7 @@ import { borrowerCtx, dateOrNull, fail, ok, safe, str, uploadImages } from '@/li
 import { createClient } from '@/lib/supabase/server';
 import { fmtDate, today } from '@/lib/utils';
 import type { Res } from '@/lib/types';
+import { requireBorrower } from '../auth';
 
 /** حفظ بيانات المستفيد (تلقائي أثناء الكتابة أو بزر الحفظ) */
 export async function saveProfile(fd: FormData): Promise<Res> {
@@ -114,22 +115,32 @@ export async function getDocUrls(borrowerId: string): Promise<Res> {
   });
 }
 
-/** طلب تجديد استعارة جارية (المشرف هو اللي يحدد المدة الجديدة أو يرفض) */
-export async function requestRenewal(loanId: string, fd: FormData): Promise<Res> {
-  return safe(async () => {
-    const { sb, borrower } = await borrowerCtx();
-    const { data: l } = await sb
-      .from('loans')
-      .select('id,returned_at')
-      .eq('id', loanId)
-      .eq('borrower_id', borrower.id)
-      .maybeSingle();
-    if (!l || l.returned_at) return fail('لا توجد استعارة جارية');
-    const { error } = await sb
-      .from('renewal_requests')
-      .insert({ loan_id: loanId, borrower_id: borrower.id, reason: str(fd, 'y') });
-    if (error) throw error;
-    revalidatePath('/portal', 'layout');
-    return ok('تم إرسال طلب التجديد، سنرد عليك قريبًا');
-  });
+export async function requestRenewal(loanId: string): Promise<Res> {
+  const { borrower } = await requireBorrower();
+  const sb = await createClient();
+
+  const { data: loan } = await sb
+    .from('loans')
+    .select('id')
+    .eq('id', loanId)
+    .eq('borrower_id', borrower.id)
+    .is('returned_at', null)
+    .maybeSingle();
+  if (!loan) return { ok: false, msg: 'لم يتم العثور على هذه الاستعارة' };
+
+  const { data: open } = await sb
+    .from('renewal_requests')
+    .select('id')
+    .eq('loan_id', loanId)
+    .eq('status', 'new')
+    .limit(1);
+  if (open?.length) return { ok: false, msg: 'لديك طلب تجديد قيد المراجعة بالفعل' };
+
+  const { error } = await sb
+    .from('renewal_requests')
+    .insert({ loan_id: loanId, borrower_id: borrower.id, status: 'new' });
+  if (error) return { ok: false, msg: 'تعذر إرسال طلب التجديد' };
+
+  revalidatePath('/portal/my');
+  return { ok: true, msg: 'تم إرسال طلب التجديد، سنراجعه قريبًا' };
 }

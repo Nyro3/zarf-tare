@@ -1,62 +1,98 @@
 import { requireBorrower } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { CancelRequestButton } from '@/components/portal';
-import { fmtDate, REQ_LABEL, REQ_TAG } from '@/lib/utils';
-import type { RenewalRow, RequestRow } from '@/lib/types';
+import RenewButton from '@/components/RenewButton';
+import { loanStates } from '@/lib/renewals';
+import { REQ_LABEL, REQ_TAG, fmtDate } from '@/lib/utils';
+import type { RenewalRow } from '@/lib/types';
 
-export default async function PortalMyRequests() {
+export const dynamic = 'force-dynamic';
+
+export default async function MyOrders() {
   const { borrower: b } = await requireBorrower();
   const sb = await createClient();
-  const [{ data }, { data: rdata }] = await Promise.all([
+
+  const [{ data: reqs }, { data: active }, { data: returned }, { data: rens }] = await Promise.all([
     sb.from('requests').select('*').eq('borrower_id', b.id).order('created_at', { ascending: false }),
-    sb.from('renewal_requests').select('*, loan:loans(device_name)').eq('borrower_id', b.id).order('created_at', { ascending: false }),
+    sb
+      .from('loans')
+      .select('id,device_name,due_date')
+      .eq('borrower_id', b.id)
+      .is('returned_at', null)
+      .order('due_date'),
+    sb
+      .from('loans')
+      .select('id,device_name,due_date,returned_at')
+      .eq('borrower_id', b.id)
+      .not('returned_at', 'is', null)
+      .order('returned_at', { ascending: false }),
+    sb.from('renewal_requests').select('*').eq('borrower_id', b.id),
   ]);
-  const L = (data as RequestRow[]) ?? [];
-  const R = ((rdata as any[]) ?? []) as (RenewalRow & { loan: { device_name: string } | null })[];
+
+  const states = loanStates((active as any[]) ?? [], (rens as RenewalRow[]) ?? []);
+
   return (
     <main className="page">
-      <h2>طلباتي ({L.length})</h2>
-      {L.map((r) => (
+      <h2>أجهزتي</h2>
+
+      {states.map((s) => {
+        const left = Math.max(0, Math.min(30, s.days));
+        const pct = (left / 30) * 100;
+        return (
+          <div className="c" key={s.loan.id}>
+            <div className="row">
+              <b className="sp">{s.loan.device_name}</b>
+              {s.kind === 'pending' ? (
+                <i className="t">قيد المراجعة</i>
+              ) : s.kind === 'rejected' ? (
+                <i className="t bad">تم رفض التجديد — سلّم الجهاز</i>
+              ) : (
+                <i className={'t ' + (s.days <= 2 ? 'bad' : 'ok')}>
+                  {s.days < 0 ? `متأخر ${Math.abs(s.days)} يومًا` : `متبقي ${s.days} يومًا`}
+                </i>
+              )}
+            </div>
+            <div className="bar"><i style={{ width: pct + '%' }} /></div>
+            <small>
+              العد التنازلي: {left} من 30 يومًا · موعد التسليم: <span dir="ltr">{s.loan.due_date}</span>
+            </small>
+            {s.kind !== 'pending' && s.kind !== 'rejected' && (
+              <div className="row" style={{ marginTop: 8 }}>
+                <RenewButton loanId={s.loan.id} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {((returned as any[]) ?? []).map((l) => (
+        <div className="c" key={l.id}>
+          <div className="row">
+            <b className="sp">{l.device_name}</b>
+            <i className="t ok">تم الإرجاع</i>
+          </div>
+          <small>تاريخ الإرجاع: {fmtDate(l.returned_at)}</small>
+        </div>
+      ))}
+
+      {!states.length && !(returned as any[])?.length && <p className="ctr">لا توجد أجهزة بحوزتك</p>}
+
+      <h2>طلباتي</h2>
+      {((reqs as any[]) ?? []).map((r) => (
         <div className="c" key={r.id}>
           <div className="row">
             <b className="sp">{r.device_type}</b>
-            <i className={'t ' + REQ_TAG[r.status]}>{REQ_LABEL[r.status]}</i>
+            <i className={'t ' + REQ_TAG[r.status as 'new']}>
+              {r.status === 'new' ? 'قيد المراجعة' : REQ_LABEL[r.status as 'new']}
+            </i>
           </div>
           <small>
-            الاستلام المطلوب {fmtDate(r.desired_date)} · {r.days} يوم · قُدّم {fmtDate(r.created_at)}
+            موعد الاستلام المطلوب: {fmtDate(r.desired_date)} · المدة: {r.days} يوم · قُدّم في {fmtDate(r.created_at)}
           </small>
-          <div>{r.reason}</div>
-          {r.reply ? (
-            <div className="c" style={{ margin: '6px 0 0', background: '#F4FAFF' }}>💬 رد المؤسسة: {r.reply}</div>
-          ) : (
-            <small>بانتظار رد المؤسسة…</small>
-          )}
-          {r.status === 'new' && (
-            <div style={{ marginTop: 6 }}>
-              <CancelRequestButton id={r.id} />
-            </div>
-          )}
+          <div>السبب: {r.reason}</div>
+          {r.reply && <small>رد المؤسسة: {r.reply}</small>}
         </div>
       ))}
-      {!L.length && <p className="ctr">لم تقدّم أي طلب بعد</p>}
-
-      {!!R.length && (
-        <>
-          <h2>طلبات التجديد ({R.length})</h2>
-          {R.map((r) => (
-            <div className="c" key={r.id}>
-              <div className="row">
-                <b className="sp">{r.loan?.device_name || 'جهاز'}</b>
-                <i className={'t ' + REQ_TAG[r.status]}>{REQ_LABEL[r.status]}</i>
-              </div>
-              <small>قُدّم {fmtDate(r.created_at)}{r.status === 'accepted' && r.days_granted ? ` · تم تجديد ${r.days_granted} يوم` : ''}</small>
-              {r.reason && <div>{r.reason}</div>}
-              {r.reply && <div className="c" style={{ margin: '6px 0 0', background: '#F4FAFF' }}>💬 رد المؤسسة: {r.reply}</div>}
-              {r.status === 'new' && <small>بانتظار رد المؤسسة…</small>}
-            </div>
-          ))}
-        </>
-      )}
+      {!(reqs as any[])?.length && <p className="ctr">لا توجد طلبات سابقة</p>}
     </main>
   );
 }
