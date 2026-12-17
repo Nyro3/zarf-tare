@@ -9,6 +9,7 @@ import { cancelRequest, deleteMyDoc, saveProfile, submitRequest, uploadMyDocs } 
 import { changePassword } from '@/lib/actions/auth';
 import { deviceImg, money, waLink } from '@/lib/utils';
 import type { Availability, Category } from '@/lib/types';
+import type { LoanState } from '@/lib/renewals';
 
 /* ---------------- شروط الاستعارة (بطاقة + نافذة) ---------------- */
 export function TermsBox({ loanDays, renewDays, terms }: { loanDays: number; renewDays: number; terms: string[] }) {
@@ -42,6 +43,88 @@ export function TermsButton({ loanDays, renewDays, terms }: { loanDays: number; 
         </div>
       </Modal>
     </>
+  );
+}
+
+/* ---------------- تنبيهات تسليم الأجهزة ---------------- */
+export type DeliverAlertItem = {
+  key: string;
+  device: string;
+  kind: 'rejected' | 'overdue' | 'soon';
+  due: string;
+};
+
+export function DeliverAlert({ items, whatsapp }: { items: DeliverAlertItem[]; whatsapp: string }) {
+  const [hidden, setHidden] = useState<string[]>([]);
+  const list = items.filter((i) => !hidden.includes(i.key));
+  const [first] = list;
+  if (!first) return null;
+
+  const title =
+    first.kind === 'rejected'
+      ? 'تم رفض طلب التجديد — برجاء تسليم الجهاز'
+      : first.kind === 'overdue'
+        ? 'انتهت مدة الاستعارة — برجاء تسليم الجهاز'
+        : 'اقترب موعد تسليم الجهاز';
+
+  return (
+    <Modal open onClose={() => setHidden((h) => [...h, first.key])}>
+      <h2>⚠️ {title}</h2>
+      <p>
+        الجهاز: <b>{first.device}</b>
+        <br />
+        موعد التسليم: <b dir="ltr">{first.due}</b>
+      </p>
+      <div className="row" style={{ marginTop: 12 }}>
+        <a
+          className="b w"
+          href={waLink(whatsapp, `بخصوص تسليم الجهاز: ${first.device}`)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          تواصل عبر واتساب
+        </a>
+        <button onClick={() => setHidden((h) => [...h, first.key])}>حسنًا</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------------- بطاقة جهاز بحوزتي ---------------- */
+export function MyLoanCard({ s, whatsapp }: { s: LoanState; whatsapp: string }) {
+  const tag =
+    s.kind === 'rejected'
+      ? { cls: 'bad', text: 'تم رفض التجديد — سلّم الجهاز' }
+      : s.kind === 'overdue'
+        ? { cls: 'bad', text: `متأخر ${Math.abs(s.days)} يومًا` }
+        : s.kind === 'soon'
+          ? { cls: 'bad', text: `متبقي ${s.days} يومًا` }
+          : s.kind === 'pending'
+            ? { cls: '', text: 'طلب التجديد قيد المراجعة' }
+            : s.kind === 'renewed'
+              ? { cls: 'ok', text: `تم التجديد — متبقي ${s.days} يومًا` }
+              : { cls: 'ok', text: `متبقي ${s.days} يومًا` };
+
+  return (
+    <div className="c">
+      <div className="row">
+        <b className="sp">{s.loan.device_name}</b>
+        <i className={'t ' + tag.cls}>{tag.text}</i>
+      </div>
+      <small>موعد التسليم: <span dir="ltr">{s.loan.due_date}</span></small>
+      {s.kind !== 'pending' && s.kind !== 'rejected' && (
+        <div className="row" style={{ marginTop: 8 }}>
+          <a
+            className="b w"
+            href={waLink(whatsapp, `أرغب في تجديد استعارة الجهاز: ${s.loan.device_name}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            طلب تجديد عبر واتساب
+          </a>
+        </div>
+      )}
+    </div>
   );
 }
 

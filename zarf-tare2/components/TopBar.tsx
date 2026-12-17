@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { logout } from '@/lib/actions/auth';
 import { Modal, useRun } from '@/components/ui';
 
-export default function TopBar({ name, subtitle, install }: { name?: string; subtitle: string; install?: boolean }) {
+export default function TopBar({ name, subtitle }: { name?: string; subtitle: string; install?: boolean }) {
   const router = useRouter();
   const { run, pending } = useRun();
   const [dip, setDip] = useState<any>(null);
