@@ -120,19 +120,21 @@ export function Field({
   name,
   type = 'text',
   value,
+  rows,
   ...rest
 }: {
   label: string;
   name: string;
   type?: string;
   value?: string | number | null;
+  rows?: number;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'name' | 'type' | 'value'>) {
   const dv = value ?? '';
   return (
     <>
       <label htmlFor={'f-' + name}>{label}</label>
       {type === 'textarea' ? (
-        <textarea id={'f-' + name} name={name} defaultValue={String(dv)} {...(rest as any)} />
+        <textarea id={'f-' + name} name={name} defaultValue={String(dv)} rows={rows} {...(rest as any)} />
       ) : (
         <input id={'f-' + name} name={name} type={type} defaultValue={String(dv)} {...rest} />
       )}

@@ -5,12 +5,16 @@ import Link from 'next/link';
 import { ActionForm, Buttons, Field, Modal, useRun } from '@/components/ui';
 import { deleteRequest, editRequest, replyRequest } from '@/lib/actions/admin';
 import { REQ_LABEL, REQ_TAG, fmtDate, waLink } from '@/lib/utils';
-import type { RequestRow } from '@/lib/types';
+import type { RenewalRow, RequestRow } from '@/lib/types';
 
 export type ReqView = RequestRow & { borrower: { id: string; name: string; phone: string; code: string } | null };
+export type RenewalView = RenewalRow & {
+  loan: { id: string; device_name: string; device_code: string; due_date: string; returned_at: string | null } | null;
+  borrower: { id: string; name: string; phone: string } | null;
+};
 type M = { k: 'reply'; r: ReqView; st: 'accepted' | 'rejected' } | { k: 'edit'; r: ReqView } | null;
 
-export default function RequestsView({ requests }: { requests: ReqView[] }) {
+export default function RequestsView({ requests }: { requests: ReqView[]; renewals?: RenewalView[]; renewDays?: number }) {
   const { run, pending } = useRun();
   const [m, setM] = useState<M>(null);
   const close = () => setM(null);
