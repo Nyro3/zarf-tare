@@ -1,7 +1,9 @@
 import type { RenewalRow } from '@/lib/types';
 import { diffDays, today } from '@/lib/utils';
 
-export type LoanLite = { id: string; device_name: string; due_date: string };
+export type LoanLite = {
+  device: any; id: string; device_name: string; due_date: string 
+};
 export type LoanKind = 'ok' | 'soon' | 'overdue' | 'pending' | 'rejected' | 'renewed';
 export type LoanState = { loan: LoanLite; kind: LoanKind; days: number; latest?: RenewalRow };
 
